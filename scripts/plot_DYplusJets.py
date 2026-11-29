@@ -13,8 +13,9 @@ Example, from the EFT2Obs folder:
       --draw chj1=1:4 chu=1:2 "chj1=1,chu=1:8" --ratio 0.8,1.2
 
 With --top-ranked <dir>, each histogram also gets its own leading operators, read from
-<dir>/ranking_rate/<histogram>.txt and <dir>/ranking_shape/<histogram>.txt (rank_operators.py):
-the N leading by rate as solid lines, then the N leading by shape that are not already drawn as
+<dir>/ranking_rate/<histogram>.txt and <dir>/ranking_shape/<histogram>.txt (ops_ranking.py):
+the N leading by rate as solid lines, then the N leading of the shape ranking (sorted by chi2 in
+the driver) that are not already drawn as
 dashed lines, each at the value the ranking used. Shapes below --min-signif standard deviations
 (default 3) or without a significance (n/a) are skipped: they are MC noise, not physics. driver_run_DYjets_sample.sh plots this way:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots \\
@@ -102,9 +103,9 @@ TOP_RANKED_VALUES = set()
 
 
 def read_ranking(filename):
-    """rank_operators.py output -> (value of the Wilson coefficient, [(operator, total %, shape %, signif)] in
+    """ops_ranking.py output -> (value of the Wilson coefficient, [(operator, total %, shape %, signif)] in
     ranking order). Columns: operator, total %, linear %, bin min %, bin max %, shape %, signif, min@bin,
-    max@bin. total % is the change of the whole histogram (rate), shape % the max - min spread of the
+    max@bin, chi2 (older files without chi2 are read too). total % is the change of the whole histogram (rate), shape % the max - min spread of the
     ratio to the SM over the bins (bin max % - bin min %); both at this value. signif is the shape in
     standard deviations of its MC uncertainty, None for n/a."""
     with open(filename) as f:
@@ -112,9 +113,9 @@ def read_ranking(filename):
     value = float(re.search(r'c = ([^,]+),', lines[0]).group(1))
     rows = []
     for line in lines[2:]:
-        # operator lines start with the name; skip '...', 'zero in this histogram:' and its continuation
+        # operator lines start with the name; skip '...' and 'zero in this histogram:'
         fields = line.split()
-        if len(fields) == 9 and not line[0].isspace():
+        if len(fields) in (9, 10) and not line[0].isspace() and fields[0] != 'zero':
             signif = None if fields[6] == 'n/a' else float(fields[6])
             rows.append((fields[0], float(fields[1]), float(fields[5]), signif))
     return value, rows

@@ -146,14 +146,15 @@ yodamerge -o "${E}/Rivet.yoda" "${E}"/Rivet_*.yoda || fail "yodamerge failed"
 step "scaling files"
 ./scripts/scaling_DYplusJets.sh "${E}" "cards/${CARDS}/config.json" ${NLO_FLAG}
 
-# One ranking per histogram at c = 1: by the change of the rate, and by the change of the shape
-# (over all bins with SM events)
+# One ranking per histogram at c = 1: by the change of the rate, and by the chi2 of the shape
+# (each bin weighted by its statistical uncertainty, over all bins with SM events)
 step "rankings"
 mkdir -p "${OUT}/ranking_rate" "${OUT}/ranking_shape"
 for f in "${E}"/scaling/scaling_zj_*.json "${E}"/scaling/scaling_ll_*.json; do
+    case "$f" in *_raw.json) continue ;; esac
     n=$(basename "$f" .json); n=${n#scaling_}
-    python scripts/rank_operators.py "$f" 1 > "${OUT}/ranking_rate/$n.txt"
-    python scripts/rank_operators.py "$f" 1 --sort shape > "${OUT}/ranking_shape/$n.txt"
+    python scripts/ops_ranking.py "$f" 1 > "${OUT}/ranking_rate/$n.txt"
+    python scripts/ops_ranking.py "$f" 1 --sort chi2 > "${OUT}/ranking_shape/$n.txt"
 done
 fi
 

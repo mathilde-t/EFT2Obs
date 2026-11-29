@@ -21,6 +21,6 @@ if [ -z "${hists}" ]; then echo "ERROR: no DYplusJets histograms in ${run_dir}/R
 for h in ${hists}; do
     echo "${h}"
     python scripts/get_scaling.py -c "${config}" -i "${run_dir}/Rivet.yoda" \
-        --hist "/DYplusJets/${h}" --save json,txt -o "${out_dir}/scaling_${h}" ${nlo_flag} \
+        --hist "/DYplusJets/${h}" --save json,txt --save-raw -o "${out_dir}/scaling_${h}" ${nlo_flag} \
         > "${out_dir}/scaling_${h}.log" 2>&1 || echo "  FAILED, see ${out_dir}/scaling_${h}.log"
 done
