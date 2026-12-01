@@ -1,12 +1,16 @@
 # coding: utf-8
 
 """
-Helpers to draw the ratio panel, used by plot_DYplusJets.py (ratio to the SM) and plot_DYplusJets_SMsampleRatios.py
-(ratio to the first sample).
+Helpers to draw the ratio panel and to save the plot, used by plot_DYplusJets.py (ratio to the SM) and
+plot_DYplusJets_SMsampleRatios.py (ratio to the first sample).
 Bins where the reference histogram is empty, or a negative sum of weights (at NLO), are left out.
 Drawing 1 would read as "no effect", and 0 as a drop that is not there.
 ROOT's HIST and E2 options cannot skip a bin, so the ratio is drawn as TGraphs instead.
 """
+
+import os
+import re
+import subprocess
 
 import ROOT
 
@@ -69,3 +73,29 @@ def draw_ratio_band(ratio_hist, used_bins, fill_color, fill_alpha=0.3):
     band_graph.SetLineWidth(0) # no outline, only the filled box
     band_graph.Draw('2SAME') # option 2: filled boxes
     return band_graph
+
+
+def save_plot(canvas, output):
+    """Save the canvas as output.pdf and output.png, both made from ROOT's EPS file with Ghostscript (gs).
+    ROOT's own PDF output has no math mode: it prints \\ell as #ell."""
+    canvas.Print(output + '.eps')
+    with open(output + '.eps', encoding='latin-1', newline='') as eps_file:
+        eps_text = eps_file.read()
+
+    # ROOT's EPS output has solid bands with an outline. Change how it fills areas (f) and boxes (bf):
+    # all colours except white (r + g + b = 3) with an opacity of 0.3, and boxes without the outline
+    eps_text, n_fill = re.subn(r'/f \{eofill\}\s+def', '/f {currentrgbcolor add add 3 lt {0.3 .setfillconstantalpha '
+                               'eofill 1 .setfillconstantalpha} {eofill} ifelse} def\n', eps_text)
+    eps_text, n_box = re.subn(r'/bf \{gsave box gsave f [^}]*\}\s+def', '/bf {gsave box f grestore} def\n', eps_text)
+    if (n_fill, n_box) != (1, 1):
+        raise RuntimeError('The fill commands in the EPS file of ROOT have changed, see save_plot()')
+    with open(output + '.eps', 'w', encoding='latin-1', newline='') as eps_file:
+        eps_file.write(eps_text)
+
+    # EPS -> PDF -> PNG (150 dpi: 1181 x 1133 pixels, smooth text and lines). Stops if gs fails
+    gs_command = ['gs', '-q', '-dNOPAUSE', '-dBATCH', '-dALLOWPSTRANSPARENCY', '-dAutoRotatePages=/None']
+    for gs_options in [['-sDEVICE=pdfwrite', '-dEPSCrop', '-sOutputFile=' + output + '.pdf', output + '.eps'],
+                       ['-sDEVICE=png16m', '-r150', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4',
+                        '-sOutputFile=' + output + '.png', output + '.pdf']]:
+        subprocess.check_output(gs_command + gs_options, stderr=subprocess.STDOUT)
+    os.remove(output + '.eps')

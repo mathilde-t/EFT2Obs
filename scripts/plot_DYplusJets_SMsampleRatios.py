@@ -31,7 +31,7 @@ import yoda
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plotting as plot  # noqa: E402
 from plot_DYplusJets__labels import VARIABLES, CONTROL_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
-from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line  # noqa: E402
+from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line, save_plot  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
 ROOT.PyConfig.IgnoreCommandLineOptions = True
@@ -226,8 +226,7 @@ def make_plot(name, sm, output, title, x_title, y_title, x_range, logy):
     else:
         plot.DrawTitle(pads[0], args.title_right, 3)
 
-    canvas.Print(output + '.png')
-    canvas.Print(output + '.pdf')
+    save_plot(canvas, output)
 
 
 plots = histograms(args.channels, args.variables)

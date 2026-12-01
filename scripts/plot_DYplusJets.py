@@ -41,7 +41,7 @@ plot.ModTDRStyle()
 
 # Axis titles, slice labels, x ranges, and the list of histograms: shared with plot_DYplusJets_SMsampleRatios.py
 from plot_DYplusJets__labels import VARIABLES, FIT_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
-from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line  # noqa: E402
+from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line, save_plot  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -340,8 +340,7 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     else:
         plot.DrawTitle(pads[0], args.title_right, 3)
 
-    canvas.Print(output + '.png')
-    canvas.Print(output + '.pdf')
+    save_plot(canvas, output)
     return True
 
 
