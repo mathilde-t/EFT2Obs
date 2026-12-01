@@ -7,7 +7,8 @@
 #                                     -> <EOS>/<sample>/Rivet.yoda, <EOS>/<sample>/scaling/,
 #                                        outputs/<sample>/ranking_{rate,shape}/
 #   5. plots: per histogram the SM, the 3 leading operators by rate (solid) and the 3 leading by
-#      shape (dashed), with their statistical uncertainties -> outputs/<sample>/plots_eft/
+#      shape (dashed; solid if also leading by rate), with their statistical uncertainties
+#                                     -> outputs/<sample>/plots_eft/
 #      and README.md there with the metadata of the sample (events, cross sections, settings);
 #      for the three LO 13.6 TeV samples also their SM comparison -> outputs/compare_LO_13p6TeV/
 #

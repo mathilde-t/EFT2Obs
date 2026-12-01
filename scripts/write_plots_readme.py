@@ -228,7 +228,7 @@ md.append('**Plots**\n')
 md.append('Per histogram: the SM, the 3 leading operators by rate (solid) and the 3 leading by shape '
           '(dashed; sorted by the chi2 of the shape, only shapes with signif >= 3), each alone at c = %s, from `%s/ranking_rate/` and `%s/ranking_shape/`.' %
           (c_value, OUT, OUT))
-md.append('An operator that leads in both rankings is drawn once, among the rate operators.')
+md.append('An operator that leads in both rankings is drawn once, as a solid line, and is listed in both legend columns.')
 md.append('Bands: statistical uncertainty of the EFT terms. Lower panel: ratio to the SM.')
 md.append('The rankings belong to the histogram: plots of one histogram in several x ranges '
           '(`_full`, `_short`) show the same operators.\n')

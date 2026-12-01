@@ -14,9 +14,9 @@ Example, from the EFT2Obs folder:
 
 With --top-ranked <dir>, each histogram also gets its own leading operators, read from
 <dir>/ranking_rate/<histogram>.txt and <dir>/ranking_shape/<histogram>.txt (ops_ranking.py):
-the N leading by rate as solid lines, then the N leading of the shape ranking (sorted by chi2 in
-the driver) that are not already drawn as
-dashed lines, each at the value the ranking used. Shapes below --min-signif standard deviations
+the N leading by rate as solid lines, and the N leading of the shape ranking (sorted by chi2 in
+the driver) as dashed lines, each at the value the ranking used. An operator in both is drawn once,
+as a solid line, and is listed in both legend columns. Shapes below --min-signif standard deviations
 (default 3) or without a significance (n/a) are skipped: they are MC noise, not physics. driver_run_DYjets_sample.sh plots this way:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots_eft \\
       --channels ll ee mm --show-unc --top-ranked outputs/<sample>
@@ -96,7 +96,8 @@ def parse_hypothesis(text):
     return values, int(color), ', '.join(labels), 1, None
 
 
-# --top-ranked: colours of the rate-ranked (solid) and then the shape-ranked (dashed) operators
+# --top-ranked: colours of the rate-ranked (solid) and then the shape-ranked (dashed) operators; one colour per
+# operator, an operator in both rankings is solid
 TOP_COLORS = [2, 4, 8, 6, 9, 28, 46, 30, 38, 41]
 # --top-ranked: the coefficient values of the rankings (one value in practice), shown in the legend
 TOP_RANKED_VALUES = set()
@@ -122,7 +123,8 @@ def read_ranking(filename):
 
 
 def top_ranked_hypotheses(name):
-    """Hypotheses for histogram `name`: N leading by rate, then N leading by shape not yet drawn.
+    """Hypotheses for histogram `name`: N leading by rate, then N leading by shape.
+    An operator in both gets one entry per ranking, with the same colour and a solid line (make_plot draws it once).
     Each is tagged with its group, 'rate' or 'shape', so the legend can show them in two columns.
     The label gets the number the operator was ranked by: the rate change (total %, with sign) for
     the rate operators, the shape change (max - min, %) for the shape operators.
@@ -135,18 +137,19 @@ def top_ranked_hypotheses(name):
             print('No ranking %s, its operators are not drawn' % filename)
             continue
         value, rows = read_ranking(filename)
-        new = [row for row in rows if row[0] not in [c[0] for c in chosen]]
         if kind == 'shape':
-            new = [row for row in new if row[3] is not None and row[3] >= args.min_signif]
-        for op, total, shape, _ in new[:args.n_top]:
+            rows = [row for row in rows if row[3] is not None and row[3] >= args.min_signif]
+        for op, total, shape, _ in rows[:args.n_top]:
             number = '%+.2f%%' % total if kind == 'rate' else '%.2f%%' % shape
             chosen.append((op, value, style, kind, number))
     hypotheses = []
-    for i, (op, value, style, kind, number) in enumerate(chosen):
-        values, color, _, _, _ = parse_hypothesis('%s=%g:%d' % (op, value, TOP_COLORS[i % len(TOP_COLORS)]))
+    lines = {} # operator: (colour, line style), the same in both columns; rate comes first, so solid if in both
+    for op, value, style, kind, number in chosen:
+        color, line_style = lines.setdefault(op, (TOP_COLORS[len(lines) % len(TOP_COLORS)], style))
+        values, color, _, _, _ = parse_hypothesis('%s=%g:%d' % (op, value, color))
         # All ranked operators have the same value; it is shown once, below the SM entry
         TOP_RANKED_VALUES.add(value)
-        hypotheses.append((values, color, '%s: %s' % (TRANSLATIONS.get(op, op), number), style, kind))
+        hypotheses.append((values, color, '%s: %s' % (TRANSLATIONS.get(op, op), number), line_style, kind))
     return hypotheses
 
 
@@ -208,7 +211,12 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     hists = [h_sm]
     bands = []  # same length as hists[1:]; ROOT only draws objects that stay alive
     entries = {None: [], 'rate': [], 'shape': []}  # legend entries (object, label, option) per group
+    drawn = {}  # (values, colour, line style): legend object, so each curve and band is drawn only once
     for values, color, label, style, group in hypotheses:
+        key = (tuple(sorted(values.items())), color, style)
+        if key in drawn:  # operator in both rankings: only a second legend entry
+            entries[group].append((drawn[key], label, 'LF' if args.show_unc else 'L'))
+            continue
         h = scaling.getScaled(h_reference, values, lin_terms=True, square_terms=not args.no_square,
                               cross_terms=not args.no_cross)
         h.Scale(1., 'width')
@@ -220,6 +228,7 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
             bands.append(h_err)
         h.Draw('HISTSAME')
         entries[group].append((bands[-1] if args.show_unc else h, label, 'LF' if args.show_unc else 'L'))
+        drawn[key] = entries[group][-1][0]
         hists.append(h)
 
     # Legend, filled row by row. A cell is an entry, a text-only header (str), or empty (None).
@@ -227,7 +236,8 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     grouped = bool(entries['rate'] or entries['shape'])
     if grouped:
         # --top-ranked: two columns with a header each, left the operators leading in shape
-        # (dashed), right those leading in rate (solid). SM is not a cell here: it gets its own
+        # (dashed), right those leading in rate (solid); an operator in both columns is solid in
+        # both. SM is not a cell here: it gets its own
         # small legend left of them, next to the first operator row (see below)
         n_columns = 2
         # The number after each operator is the one it was ranked by (see top_ranked_hypotheses)
