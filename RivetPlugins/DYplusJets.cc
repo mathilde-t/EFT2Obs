@@ -75,12 +75,17 @@ namespace Rivet {
       const map<string, vector<double>> edges = {
         // Dilepton system -> Z
         // mll: 5 GeV bins around the peak, wider bins in the tail, where the SMEFT/SM ratio grows
-        {"mll",           {25, 40, 50, 60, 70, 76, 81, 86, 91, 96, 101, 106, 120, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000}},
+        // mll_short: the same variable in 50-150 GeV, 2-3 GeV bins around the peak; own histogram, so own ranking
+        // (the other events are in the under- and overflow). Both keep the edges of MLL_SLICES inside their range
+        {"mll",           {25, 40, 50, 60, 70, 76, 81, 86, 91, 96, 101, 106, 120, 150, 200, 300, 400, 500, 1000, 2000}},
+        {"mll_short",     {50, 60, 70, 76, 81, 84, 86, 88, 90, 92, 94, 96, 98, 101, 106, 120, 150}},
         {"pTll",          {25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 130, 150, 170, 190, 220, 250, 400, 1000}},
         {"yll",           linspace(10, -3., 3)},
         {"etall",         linspace(30, -3, 3)},
         {"phill",         linspace(50, 0, 2*PI)},
-        {"cosThetaCS",    linspace(20, -1, 1)},
+        // cosThetaCS: finer bins near +-1, wider ones in the middle, symmetric around 0 (slices: COSTHETA_SLICE_BINS)
+        {"cosThetaCS",    {-1, -0.95, -0.9, -0.85, -0.8, -0.75, -0.65, -0.55, -0.4, -0.2, 0,
+                           0.2, 0.4, 0.55, 0.65, 0.75, 0.8, 0.85, 0.9, 0.95, 1}},
         {"phiStar",       {0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.7, 1.2, 2., 5.}},
 
         // Leptons, pT ordered (1 = leading, 2 = subleading)
@@ -120,9 +125,10 @@ namespace Rivet {
       // cos theta*_CS in mll slices, for ll and per channel: zj_<channel>_cosThetaCS_mll0 ... _mll3
       for (size_t i = 0; i < MLL_SLICES.size() - 1; ++i) {
         const string name = "cosThetaCS_mll" + to_string(i);
-        bookVariable("zj_ll_" + name, edges.at("cosThetaCS"));
+        const vector<double> slice_edges = linspace(COSTHETA_SLICE_BINS[i], -1, 1);
+        bookVariable("zj_ll_" + name, slice_edges);
         for (const string& channel : CHANNELS) {
-          bookVariable("zj_" + channel + "_" + name, edges.at("cosThetaCS"));
+          bookVariable("zj_" + channel + "_" + name, slice_edges);
         }
       }
 
@@ -209,6 +215,7 @@ namespace Rivet {
       const map<string, double> values = {
         // Dilepton system (the Z)
         {"mll",          Z.mass()/GeV},
+        {"mll_short",    Z.mass()/GeV},                                        // same value, own bins (50-150 GeV)
         {"pTll",         Z.pT()/GeV},
         {"yll",          Z.rap()},
         {"etall",        Z.eta()},                                             // pseudorapidity, NOT rapidity
@@ -329,8 +336,9 @@ namespace Rivet {
     // @}
 
     const vector<string> CHANNELS = {"ee", "mm"};
-    const vector<string> FIT_VARIABLES = {"pTll", "ystarZj", "yboostZj", "mll", "yll", "cosThetaCS"}; // + mll-sliced cosThetaCS below
+    const vector<string> FIT_VARIABLES = {"pTll", "ystarZj", "yboostZj", "mll", "mll_short", "yll", "cosThetaCS"}; // + mll-sliced cosThetaCS below
     const vector<double> MLL_SLICES = {25, 81, 101, 150, 2000}; // GeV
+    const vector<size_t> COSTHETA_SLICE_BINS = {10, 20, 10, 5}; // Equal cosThetaCS bins in each mll slice: one number per slice
 
     // All histograms, by name
     map<string, Histo1DPtr> _h;

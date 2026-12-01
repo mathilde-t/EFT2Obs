@@ -19,6 +19,7 @@ backslash. Only math mode has the lepton symbol \ell; the usual TLatex (#-syntax
 VARIABLES = {
     # dilepton system
     'mll': (r'm_{\ell\ell}', 'GeV'),
+    'mll_short': (r'm_{\ell\ell}', 'GeV'),
     'pTll': (r'p_{T}^{\ell\ell}', 'GeV'),
     'yll': (r'y_{\ell\ell}', ''),
     'etall': (r'\eta_{\ell\ell}', ''),
@@ -52,28 +53,30 @@ VARIABLES = {
 
 # Fit variables: all weights, so they get scaling files, rankings, EFT plots, and operator matrices. Same as
 # FIT_VARIABLES in DYplusJets.cc, plus the cosThetaCS slices
-FIT_VARIABLES = ['mll', 'pTll', 'yll', 'cosThetaCS', 'cosThetaCS_mll0', 'cosThetaCS_mll1',
+FIT_VARIABLES = ['mll', 'mll_short', 'pTll', 'yll', 'cosThetaCS', 'cosThetaCS_mll0', 'cosThetaCS_mll1',
                  'cosThetaCS_mll2', 'cosThetaCS_mll3', 'ystarZj', 'yboostZj']
 
 # Control variables: SM weight only (rw0000), ll channel only. The number of jets (ll_nJets) has all weights (ll
 # only), but it is in none of these lists (its name has no zj_<channel>_): histograms() below always adds it
 CONTROL_VARIABLES = [variable for variable in VARIABLES if variable not in FIT_VARIABLES]
 
-# cos theta*_CS slices: MLL_SLICES in DYplusJets.cc, added to the plot title
+# Histograms of a part of the m_ll range: the cos theta*_CS slices (MLL_SLICES in DYplusJets.cc) and mll_short (its
+# bins). The range is added to the plot title, or to the selection text with --process-title
 SLICE_LABELS = {
     'cosThetaCS_mll0': r'25 < m_{\ell\ell} < 81\ \mathrm{GeV}',
     'cosThetaCS_mll1': r'81 < m_{\ell\ell} < 101\ \mathrm{GeV}',
     'cosThetaCS_mll2': r'101 < m_{\ell\ell} < 150\ \mathrm{GeV}',
     'cosThetaCS_mll3': r'150 < m_{\ell\ell} < 2000\ \mathrm{GeV}',
+    'mll_short': r'50 < m_{\ell\ell} < 150\ \mathrm{GeV}',
 }
 # x range drawn, (min, max), None = the histogram edge. So a long, nearly empty tail doesn't squash the rest.
 # Only for the plot: the bins outside stay in the histogram and in the scaling files.
-# A dict of ranges gives one plot per range, named <histogram>_<key>: mll goes from 25 to 2000 GeV,
-# but most events are around the Z peak, so it gets the full range and a short one around the peak.
+# A dict of ranges gives one plot per range, named <histogram>_<key>, all with the same ranking. mll is only drawn in
+# its full range (zj_<channel>_mll_full): the range around the peak is the histogram mll_short, with its own ranking.
 X_RANGE = {'pTll': (None, 400),
            'pTj': (None, 500),
            'HT': (None, 800),
-           'mll': {'full': None, 'short': (50, 150)}}
+           'mll': {'full': None}}
 CHANNEL_LABELS = {'ll': r'\ell^{+}\ell^{-}',
                   'ee': r'e^{+}e^{-}',
                   'mm': r'\mu^{+}\mu^{-}'}
@@ -88,7 +91,7 @@ def channel_title(process_title, name):
 def selection_lines(name):
     """Selection of histogram <name>, as lines of text for the plot (with --process-title):
     the jet requirement of DYplusJets.cc (jets: anti-kT 0.4, pT > 20 GeV) and,
-    for the m_ll slices, their m_ll range.
+    for the m_ll slices and mll_short, their m_ll range.
     ll_nJets has no jet requirement (its first bin has the events with no jet).
     Compact math mode: {:}, {\\geq}, {>} in braces get no extra space around them, and \\, is a thin space, so the
     line is as wide as in TLatex and stays left of the legend."""

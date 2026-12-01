@@ -29,6 +29,10 @@ XLabel=$m_{\ell\ell}$ [GeV]
 YLabel=$\mathrm{d}\sigma/\mathrm{d}m_{\ell\ell}$ [pb/GeV]
 LogX=1
 # END PLOT
+# BEGIN PLOT /DYplusJets/.*_mll_short
+XLabel=$m_{\ell\ell}$ [GeV], $50 < m_{\ell\ell} < 150$ GeV
+LogX=0
+# END PLOT
 # BEGIN PLOT /DYplusJets/.*_pTll
 XLabel=$p_\mathrm{T}^{\ell\ell}$ [GeV]
 YLabel=$\mathrm{d}\sigma/\mathrm{d}p_\mathrm{T}^{\ell\ell}$ [pb/GeV]
