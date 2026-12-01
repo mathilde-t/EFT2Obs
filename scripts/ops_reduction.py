@@ -17,10 +17,12 @@ Usage : ops_reduction.py DYjets_LO_012j_13p6TeV [--cvalue 1] [--shape_threshold 
 import argparse
 import os
 import sys
+import json
+import re
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ops_ranking import read_scaling, read_eff_entries, operator_effects
-from plot_DYplusJets__labels import FIT_VARIABLES
+from plot_DYplusJets__labels import VARIABLES, FIT_VARIABLES, SLICE_LABELS
 
 import matplotlib
 matplotlib.use('Agg') # no window, only files
@@ -79,9 +81,31 @@ passing = np.array([[passes(var,operator) for operator in operators] for var in 
 
 # Same width and fixed margins (in inches) for all plots, so that the operator columns line up when the plots
 # are put underneath each other; the projection keeps the space of the colour bar empty
-fig_width = 2.6 + 0.35 * len(operators)
-margin_left, margin_right, margin_bottom, margin_top = 1.4, 0.6, 0.8, 0.4
+fig_width = 3.0 + 0.35 * len(operators)
+margin_left, margin_right, margin_bottom, margin_top = 1.8, 0.6, 0.8, 0.4
 cbar_gap, cbar_width = 0.1, 0.2
+
+# Axis labels in math mode (matplotlib: $...$). The technical names stay the keys of the matrices
+with open('resources/translate_root_DY.json') as jsonfile: # run from EFT2Obs/
+    TRANSLATIONS = json.load(jsonfile)
+
+def observable_label(var):
+    """Observable in math mode, with the m_ll range for the slices"""
+    if var == 'll_nJets':
+        return r'$N_{\mathrm{jets}}$'
+    label = VARIABLES[var][0].split(' = ')[0] # symbol only, without its definition
+    if var == 'mll_short':
+        label = SLICE_LABELS[var] # the range already contains m_ll
+    elif var in SLICE_LABELS:
+        label += r',\ ' + SLICE_LABELS[var]
+    return '$%s$' % label
+
+def operator_label(operator):
+    """Operator in math mode, from its ROOT label; technical name if it has none"""
+    if operator not in TRANSLATIONS:
+        return operator
+    label = re.sub(r'#\[\]\{(.+)\}_', r'[\1]_', TRANSLATIONS[operator]) # ROOT brackets
+    return '$%s$' % label.replace('Re[', r'\mathrm{Re}[').replace('#Box', '□') # mathtext has no \Box
 
 
 def new_figure(height):
@@ -104,8 +128,8 @@ def draw_matrix(values, name, title, cmap, vmin, vmax, log=False):
     for row, col in zip(*np.nonzero(~np.ma.getmaskarray(values))):
         ax.text(col, row, '%.2g' % values[row, col] if log else '%.1f' % values[row, col], ha='center', va='center', fontsize=5)
 
-    ax.set_xticks(range(len(operators)), operators, rotation=45, ha='right', rotation_mode='anchor', fontsize=7)
-    ax.set_yticks(range(len(observables)), observables, fontsize=7)
+    ax.set_xticks(range(len(operators)), [operator_label(op) for op in operators], rotation=45, ha='right', rotation_mode='anchor', fontsize=7)
+    ax.set_yticks(range(len(observables)), [observable_label(var) for var in observables], fontsize=7)
     ax.set_title('%s, c = %g: %s' % (args.sample, args.cvalue, title), loc='left', fontsize=9)
 
     fig.colorbar(image, cax=cax)
@@ -127,7 +151,7 @@ fig, ax, cax = new_figure(3.)
 cax.set_visible(False) # no colour bar, only its space, so that the columns line up with the matrices
 ax.bar(range(len(operators)), passing.sum(axis=0), color=['#005f46' if op in kept else 'lightgrey' for op in operators])
 ax.axhline(args.min_obs, linestyle='--', color='black', linewidth=1)
-ax.set_xticks(range(len(operators)), operators, rotation=45, fontsize=7, ha='right', rotation_mode='anchor')
+ax.set_xticks(range(len(operators)), [operator_label(op) for op in operators], rotation=45, fontsize=7, ha='right', rotation_mode='anchor')
 ax.set_xlim(-0.5, len(operators) - 0.5)
 ax.set_ylabel('observables passing')
 ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True)) # a number of observables: integer ticks only
