@@ -51,7 +51,7 @@ parser.add_argument('--channels', nargs='+', default=['ll'], choices=sorted(CHAN
 parser.add_argument('--variables', nargs='+', default=sorted(VARIABLES), choices=sorted(VARIABLES))
 parser.add_argument('--controls', action='store_true',
                     help='plot only the histograms without EFT weights: CONTROL_VARIABLES in plot_DYplusJets__labels.py '
-                         '(all variables that are not fit variables, e.g. pTj, HT) and the number of jets (ll_nJets); '
+                         '(all variables that are not fit variables, e.g. pTj, HT), without the number of jets (ll_nJets); '
                          'replaces --variables')
 parser.add_argument('--normalise', action='store_true', help='scale every sample to unit area: compare shapes')
 parser.add_argument('--ratio', default=None,
@@ -230,6 +230,8 @@ def make_plot(name, sm, output, title, x_title, y_title, x_range, logy):
 
 
 plots = histograms(args.channels, args.variables)
+if args.controls:  # ll_nJets has EFT weights, so it is not a control
+    plots = [p for p in plots if p[0] != 'll_nJets']
 names = sorted(set(p[0] for p in plots))
 sm_per_sample = [(label, read_sm(folder, names)) for label, folder in samples]
 os.makedirs(args.output_dir, exist_ok=True)

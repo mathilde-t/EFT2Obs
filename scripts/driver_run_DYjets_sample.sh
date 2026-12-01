@@ -150,8 +150,9 @@ step "scaling files"
 # (each bin weighted by its statistical uncertainty, over all bins with SM events)
 step "rankings"
 mkdir -p "${OUT}/ranking_rate" "${OUT}/ranking_shape"
-for f in "${E}"/scaling/scaling_zj_*.json; do
+for f in "${E}"/scaling/scaling_zj_*.json "${E}"/scaling/scaling_ll_nJets.json; do
     case "$f" in *_raw.json) continue ;; esac
+    [ -f "$f" ] || continue   # samples where ll_nJets only has the SM weight have no scaling file for it
     n=$(basename "$f" .json); n=${n#scaling_}
     python scripts/ops_ranking.py "$f" 1 > "${OUT}/ranking_rate/$n.txt"
     python scripts/ops_ranking.py "$f" 1 --sort chi2 > "${OUT}/ranking_shape/$n.txt"

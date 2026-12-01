@@ -21,7 +21,7 @@ Histogram names: zj_<channel>_<variable>, e.g. zj_ll_pTll. zj = at least 1 jet.
                  ll_nJets has every Z event, including those with no jet.
 
 Storage note: Every histogram with all weights costs about (bins x number of weights) in the output file.
-              Only the FIT_VARIABLES (ll, ee, mm), the cosThetaCS mll slices, and ll_yields have
+              Only the FIT_VARIABLES (ll, ee, mm), the cosThetaCS mll slices, ll_yields, and ll_nJets have
               all weights. The other variables are checks: SM weight only (rw0000), ll only (_h_sm).
 */
 
@@ -127,7 +127,7 @@ namespace Rivet {
       }
 
     // Number of jets for every Z event (0 jets -> first bin) 
-    bookSMVariable("ll_nJets", linspace(8, -0.5, 7.5));
+    bookVariable("ll_nJets", linspace(8, -0.5, 7.5));
 
     // One bin per selection: 0 = all Z events, 1 = zj
     bookVariable("ll_yields", linspace(2, 0., 2.));

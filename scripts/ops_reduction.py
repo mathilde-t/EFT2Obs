@@ -43,8 +43,9 @@ args = parser.parse_args()
 # === Matrices [observables] x [operator] ===
 observables = []
 rate_matrix, shape_matrix, signif_matrix = {}, {}, {}
-for var in FIT_VARIABLES:
-    scaling_file = os.path.join(args.eos_dir, args.sample, 'scaling', 'scaling_zj_ll_%s.json' % var)
+for var in FIT_VARIABLES + ['ll_nJets']:
+    hist = var if var == 'll_nJets' else 'zj_ll_%s' % var
+    scaling_file = os.path.join(args.eos_dir, args.sample, 'scaling', 'scaling_%s.json' % hist)
     if not os.path.exists(scaling_file): #e.g. a variables this sample doesn't have
         continue
     observables.append(var)

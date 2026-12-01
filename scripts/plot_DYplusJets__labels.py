@@ -55,8 +55,8 @@ VARIABLES = {
 FIT_VARIABLES = ['mll', 'pTll', 'yll', 'cosThetaCS', 'cosThetaCS_mll0', 'cosThetaCS_mll1',
                  'cosThetaCS_mll2', 'cosThetaCS_mll3', 'ystarZj', 'yboostZj']
 
-# Control variables: SM weight only (rw0000), ll channel only. The number of jets (ll_nJets) is also a control, but
-# it is not in this list (its name has no zj_<channel>_): histograms() below always adds it
+# Control variables: SM weight only (rw0000), ll channel only. The number of jets (ll_nJets) has all weights (ll
+# only), but it is in none of these lists (its name has no zj_<channel>_): histograms() below always adds it
 CONTROL_VARIABLES = [variable for variable in VARIABLES if variable not in FIT_VARIABLES]
 
 # cos theta*_CS slices: MLL_SLICES in DYplusJets.cc, added to the plot title
