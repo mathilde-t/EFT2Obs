@@ -54,7 +54,17 @@ for var in FIT_VARIABLES + ['ll_nJets']:
     shape_matrix[var] = {row['operator']: row['chi2'] for row in rows}
     signif_matrix[var] = {row['operator']: row['signif'] for row in rows}
 
-operators = sorted(rate_matrix[observables[0]])
+# Columns: sorted by physics category (in this order), then by name. The json has the label, colour, and category of
+# each operator; an operator that is not in it goes to 'other'
+CATEGORIES = ['2q2l', '4l', '4q', 'incoming', 'outgoing', 'other'] # incoming / outgoing: Zqq / Zll vertex
+with open('resources/translate_root_DY.json') as jsonfile: # run from EFT2Obs/
+    OPERATORS = json.load(jsonfile)
+
+def category_order(operator):
+    category = OPERATORS[operator]['category'] if operator in OPERATORS else 'other'
+    return CATEGORIES.index(category), operator
+
+operators = sorted(rate_matrix[observables[0]], key=category_order)
 
 ### Mask (threshold 1) : shape large enough and not MC noise ===
 # Drop the shapes below the significance cut (MC noise), then the ones below the shape threshold
@@ -86,8 +96,7 @@ margin_left, margin_right, margin_bottom, margin_top = 1.8, 0.6, 0.8, 0.4
 cbar_gap, cbar_width = 0.1, 0.2
 
 # Axis labels in math mode (matplotlib: $...$). The technical names stay the keys of the matrices
-with open('resources/translate_root_DY.json') as jsonfile: # run from EFT2Obs/
-    TRANSLATIONS = json.load(jsonfile)
+TRANSLATIONS = {op: entry['label'] for op, entry in OPERATORS.items()}
 
 def observable_label(var):
     """Observable in math mode, with the m_ll range for the slices"""
@@ -106,6 +115,17 @@ def operator_label(operator):
         return operator
     label = re.sub(r'#\[\]\{(.+)\}_', r'[\1]_', TRANSLATIONS[operator]) # ROOT brackets
     return '$%s$' % label.replace('Re[', r'\mathrm{Re}[').replace('#Box', '□') # mathtext has no \Box
+
+def draw_operator_axis(ax):
+    """Operator labels on the x axis, each with a box in the colour of the operator (as in plot_DYplusJets.py)"""
+    ax.set_xticks(range(len(operators)), [operator_label(op) for op in operators], rotation=45, ha='right', rotation_mode='anchor', fontsize=7)
+    ax.tick_params(axis='x', pad=11) # in points: room for the boxes between the ticks and the labels
+    # x in columns, y = 9 points below the axis, so that the boxes are at the same place in every plot
+    below_axis = ax.get_xaxis_transform() + matplotlib.transforms.ScaledTranslation(0., -9. / 72., ax.figure.dpi_scale_trans)
+    for col, operator in enumerate(operators):
+        if operator in OPERATORS:
+            ax.plot(col, 0., marker='s', markersize=6, color=OPERATORS[operator]['color'], markeredgewidth=0,
+                    transform=below_axis, clip_on=False, scalex=False, scaley=False)
 
 
 def new_figure(height):
@@ -128,7 +148,7 @@ def draw_matrix(values, name, title, cmap, vmin, vmax, log=False):
     for row, col in zip(*np.nonzero(~np.ma.getmaskarray(values))):
         ax.text(col, row, '%.2g' % values[row, col] if log else '%.1f' % values[row, col], ha='center', va='center', fontsize=5)
 
-    ax.set_xticks(range(len(operators)), [operator_label(op) for op in operators], rotation=45, ha='right', rotation_mode='anchor', fontsize=7)
+    draw_operator_axis(ax)
     ax.set_yticks(range(len(observables)), [observable_label(var) for var in observables], fontsize=7)
     ax.set_title('%s, c = %g: %s' % (args.sample, args.cvalue, title), loc='left', fontsize=9)
 
@@ -151,7 +171,7 @@ fig, ax, cax = new_figure(3.)
 cax.set_visible(False) # no colour bar, only its space, so that the columns line up with the matrices
 ax.bar(range(len(operators)), passing.sum(axis=0), color=['#005f46' if op in kept else 'lightgrey' for op in operators])
 ax.axhline(args.min_obs, linestyle='--', color='black', linewidth=1)
-ax.set_xticks(range(len(operators)), [operator_label(op) for op in operators], rotation=45, fontsize=7, ha='right', rotation_mode='anchor')
+draw_operator_axis(ax)
 ax.set_xlim(-0.5, len(operators) - 0.5)
 ax.set_ylabel('observables passing')
 ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True)) # a number of observables: integer ticks only

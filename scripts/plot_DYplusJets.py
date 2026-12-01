@@ -77,10 +77,12 @@ if not args.draw and not args.top_ranked:
 
 with open(args.config) as jsonfile:
     KNOWN_PARAMETERS = {p['name'] for p in json.load(jsonfile)['parameters']}
-TRANSLATIONS = {}
+TRANSLATIONS, COLORS = {}, {}
 if os.path.exists(args.translate):
     with open(args.translate) as jsonfile:
-        TRANSLATIONS = json.load(jsonfile)
+        OPERATORS = json.load(jsonfile)
+    TRANSLATIONS = {op: entry['label'] for op, entry in OPERATORS.items()}
+    COLORS = {op: ROOT.TColor.GetColor(entry['color']) for op, entry in OPERATORS.items()}
 
 
 def parse_hypothesis(text):
@@ -98,8 +100,8 @@ def parse_hypothesis(text):
     return values, int(color), ', '.join(labels), 1, None
 
 
-# --top-ranked: colours of the rate-ranked (solid) and then the shape-ranked (dashed) operators; one colour per
-# operator, an operator in both rankings is solid
+# --top-ranked: each operator has its fixed colour in the json (--translate), TOP_COLORS is only for operators that
+# are not in it. Rate-ranked operators are solid, shape-ranked ones dashed, an operator in both rankings is solid
 TOP_COLORS = [2, 4, 8, 6, 9, 28, 46, 30, 38, 41]
 # --top-ranked: the coefficient values of the rankings (one value in practice), shown in the legend
 TOP_RANKED_VALUES = set()
@@ -148,7 +150,8 @@ def top_ranked_hypotheses(name):
     hypotheses = []
     lines = {} # operator: (colour, line style), the same in both columns; rate comes first, so solid if in both
     for op, value, style, kind, number in chosen:
-        color, line_style = lines.setdefault(op, (TOP_COLORS[len(lines) % len(TOP_COLORS)], style))
+        color = COLORS.get(op, TOP_COLORS[len(lines) % len(TOP_COLORS)])
+        color, line_style = lines.setdefault(op, (color, style))
         values, color, _, _, _ = parse_hypothesis('%s=%g:%d' % (op, value, color))
         # All ranked operators have the same value; it is shown once, below the SM entry
         TOP_RANKED_VALUES.add(value)
