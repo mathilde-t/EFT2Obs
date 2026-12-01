@@ -13,9 +13,10 @@ nlo_flag="${3:-}"
 out_dir="${run_dir}/scaling"
 mkdir -p "${out_dir}"
 
-# The histogram names: nominal weight only, without the RAW copies
-hists=$(grep -E '^BEGIN YODA_HISTO1D_V2 /DYplusJets/[^[]*\[rw0000(_nlo)?\]$' "${run_dir}/Rivet.yoda" \
-    | sed -E 's|.*/DYplusJets/([^[]*)\[rw0000(_nlo)?\]|\1|' || true)
+# The histogram names, without the RAW copies. Only the histograms with all weights: the SM-only ones have
+# rw0000 but not rw0001
+hists=$(grep -E '^BEGIN YODA_HISTO1D_V2 /DYplusJets/[^[]*\[rw0001(_nlo)?\]$' "${run_dir}/Rivet.yoda" \
+    | sed -E 's|.*/DYplusJets/([^[]*)\[rw0001(_nlo)?\]|\1|' || true)
 if [ -z "${hists}" ]; then echo "ERROR: no DYplusJets histograms in ${run_dir}/Rivet.yoda"; exit 1; fi
 
 for h in ${hists}; do

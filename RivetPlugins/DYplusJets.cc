@@ -20,15 +20,20 @@ Histogram names: zj_<channel>_<variable>, e.g. zj_ll_pTll. zj = at least 1 jet.
                  The "jet" in Z-jet variables is the leading jet.
                  ll_nJets has every Z event, including those with no jet.
 
-Storage note: Every histogram costs about (bins x 596 weights) in the output file, so the ee and mm
-              channels only get the variables listed in FIT_VARIABLES.
+Storage note: Every histogram with all weights costs about (bins x number of weights) in the output file.
+              Only the FIT_VARIABLES (ll, ee, mm), the cosThetaCS mll slices, and ll_yields have
+              all weights. The other variables are checks: SM weight only (rw0000), ll only (_h_sm).
 */
 
 #include "Rivet/Analysis.hh"
+#include "Rivet/AnalysisHandler.hh"
 #include "Rivet/Projections/FinalState.hh"
 #include "Rivet/Projections/FastJets.hh"
 #include "Rivet/Projections/VetoedFinalState.hh"
 #include "Rivet/Projections/ZFinder.hh"
+#include "YODA/Histo1D.h"
+#include "YODA/IO.h"
+#include <cstdlib>
 
 namespace Rivet {
 
@@ -104,7 +109,8 @@ namespace Rivet {
       // All variables for ee+mm; the variables for the fit also per channel, because many
       // operators act on one lepton flavour only.
       for (const auto& variable : edges) {
-        bookVariable("zj_ll_" + variable.first, variable.second);
+        if (contains(FIT_VARIABLES, variable.first)) bookVariable("zj_ll_" + variable.first, variable.second);
+        else bookSMVariable("zj_ll_" + variable.first, variable.second);
       }
       for (const string& channel : CHANNELS) {
         for (const string& variable : FIT_VARIABLES) {
@@ -121,14 +127,26 @@ namespace Rivet {
       }
 
     // Number of jets for every Z event (0 jets -> first bin) 
-    bookVariable("ll_nJets", linspace(8, -0.5, 7.5));
+    bookSMVariable("ll_nJets", linspace(8, -0.5, 7.5));
 
     // One bin per selection: 0 = all Z events, 1 = zj
     bookVariable("ll_yields", linspace(2, 0., 2.));
+
+    // Position of the SM weight in event.weights(): rw0000 (LO) or rw0000_nlo (NLO)
+    // finds the weight by name, so it still works after filtering out AUX
+    const vector<string>& weight_names = handler().weightNames();
+    for (size_t i = 0; i < weight_names.size(); ++i) {
+      if (weight_names[i] == "rw0000" || weight_names[i] == "rw0000_nlo"){
+        _sm_weight_index = i;
+        _sm_weight_name = weight_names[i];
+      }
+    }
+    if (_sm_weight_name.empty()) throw UserError("DYplusJets: no SM weight rw0000 or rw0000_nlo");
     }
 
     // Run once per event: select the event and fill the histograms
     void analyze(const Event& event) {
+      _sm_weight = event.weights()[_sm_weight_index];
 
       // Exactly one Z candidate. Dilepton events with both flavours are dropped.
       const Particles& zee = apply<ZFinder>(event, "Zee").bosons();
@@ -147,7 +165,7 @@ namespace Rivet {
       Jets jets = apply<FastJets>(event, "Jets").jetsByPt(Cuts::abseta < JET_ABSETA_MAX && Cuts::pT > JET_PT_MIN);
       idiscardIfAnyDeltaRLess(jets, leptons, JET_LEPTON_DR);
 
-      _h["ll_nJets"]->fill(min(jets.size(), size_t(7)));  // 7 = overflow bin for ≥7 jets
+      fillVariable("ll_nJets", min(jets.size(), size_t(7)));  // 7 = overflow bin for ≥7 jets
       _h["ll_yields"]->fill(0.5);
       if (jets.empty()) vetoEvent;                        // <-- the ≥1-jet requirement
 
@@ -168,6 +186,7 @@ namespace Rivet {
     /// the jobs. Without it, yodamerge would add up their cross sections.
 
     void finalize() {
+      if (_finalize_calls == 0) writeSMHistograms();
       scale(_h, _finalize_calls == defaultWeightIndex() ? 1./numEvents() : 1.);
       ++_finalize_calls;
     }
@@ -222,7 +241,7 @@ namespace Rivet {
       };
 
       for (const auto& value : values) {
-        _h["zj_ll_" + value.first]->fill(value.second);
+        fillVariable("zj_ll_" + value.first, value.second);
       }
       for (const string& variable : FIT_VARIABLES) {
         _h["zj_" + channel + "_" + variable]->fill(values.at(variable));
@@ -230,7 +249,7 @@ namespace Rivet {
 
       // Zeppenfeld variable: only defined with at least 2 jets, so it is filled separately.
       if (jets.size() >= 2) {
-        _h["zj_ll_zeppenfeld"]->fill(fabs(Z.rap() - 0.5*(jets[0].rap() + jets[1].rap())));
+        fillVariable("zj_ll_zeppenfeld", fabs(Z.rap() - 0.5*(jets[0].rap() + jets[1].rap())));
       }
 
       // costheta*_CS in the mll slice for this event
@@ -269,6 +288,30 @@ namespace Rivet {
       book(_h[name], name, edges);
     }
 
+    // Create one SM-only histogram: plain YODA, so Rivet makes no copy per weight
+    void bookSMVariable(const string& name, const vector<double>& edges) {
+      _h_sm[name] = YODA::Histo1D(edges);
+    }
+
+    // Fill one histogram: the SM-only ones with the SM weight, the others with all weights (by Rivet)
+    void fillVariable(const string& name, double value){
+      if (_h_sm.count(name)) _h_sm.at(name).fill(value, _sm_weight);
+      else _h.at(name)->fill(value);
+    }
+
+    // Write the SM-only histograms to their own file, with the same names as Rivet would give them.
+    // scaleW(1.) sets the ScaledBy annotation, as in finalize(), so that yodamerge averages the jobs.
+    void writeSMHistograms(){
+      const char* sm_file = std::getenv("DYPLUSJETS_SM_FILE");
+      vector<YODA::AnalysisObject*> sm_hists;
+      for (auto& hist : _h_sm){
+        hist.second.setPath("/DYplusJets/" + hist.first + "[" + _sm_weight_name + "]");
+        hist.second.scaleW(1.);
+        sm_hists.push_back(&hist.second);
+      }
+      YODA::write(sm_file ? sm_file : "DYplusJets_SM.yoda", sm_hists.begin(), sm_hists.end());
+    }
+
 
     // @name Fiducial selection: change the cuts here
     // @{
@@ -291,6 +334,12 @@ namespace Rivet {
 
     // All histograms, by name
     map<string, Histo1DPtr> _h;
+
+    // SM-only histograms, by name, and the SM weight
+    map<string, YODA::Histo1D> _h_sm;
+    size_t _sm_weight_index = 0;
+    string _sm_weight_name;
+    double _sm_weight = 0.;
 
     // How many times finalize() has run, i.e. the index of the current weight
     size_t _finalize_calls = 0;

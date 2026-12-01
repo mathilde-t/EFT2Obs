@@ -194,7 +194,18 @@ if not finished:
     rivet_args = ['rivet', '--analysis=%s' % plugins, '%s/events_%i.hepmc' % (tmpdir, seed), '-o', '%s/Rivet_%i.yoda' % (outdir, seed)]
     if ignore_beams:
         rivet_args.append('--ignore-beams')
+    #rivet_args += ['--unmatch-weights', 'AUX_.*'] # unconverted weights, not read by any script
+    # DYplusJets writes its SM-only histograms to sm_file: append them to the Rivet output
+    sm_file = '%s/DYplusJets_SM_%i.yoda' % (tmpdir, seed)
+    if os.path.exists(sm_file):
+        os.remove(sm_file) # left over from an earlier run
+    os.environ['DYPLUSJETS_SM_FILE'] = sm_file
     subprocess.check_call(rivet_args)
+    if os.path.exists(sm_file):
+        with open(sm_file) as sm_yoda, open('%s/Rivet_%i.yoda' % (outdir, seed), 'a') as rivet_yoda:
+            rivet_yoda.write(sm_yoda.read())
+        os.remove(sm_file)
+
 
 if save_hepmc is not None:
     subprocess.check_call(['mkdir', '-p', save_hepmc])
