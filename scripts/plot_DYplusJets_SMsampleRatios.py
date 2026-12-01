@@ -30,7 +30,7 @@ import yoda
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plotting as plot  # noqa: E402
-from plot_DYplusJets__labels import VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
+from plot_DYplusJets__labels import VARIABLES, CONTROL_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
 from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
@@ -49,6 +49,10 @@ parser.add_argument('--sample', action='append', required=True, metavar='LABEL=R
 parser.add_argument('--output-dir', '-o', required=True)
 parser.add_argument('--channels', nargs='+', default=['ll'], choices=sorted(CHANNEL_LABELS))
 parser.add_argument('--variables', nargs='+', default=sorted(VARIABLES), choices=sorted(VARIABLES))
+parser.add_argument('--controls', action='store_true',
+                    help='plot only the histograms without EFT weights: CONTROL_VARIABLES in plot_DYplusJets__labels.py '
+                         '(all variables that are not fit variables, e.g. pTj, HT) and the number of jets (ll_nJets); '
+                         'replaces --variables')
 parser.add_argument('--normalise', action='store_true', help='scale every sample to unit area: compare shapes')
 parser.add_argument('--ratio', default=None,
                     help='y range of the ratio panel, e.g. 0.5,2; default: from the ratios in the drawn range')
@@ -60,6 +64,8 @@ parser.add_argument('--process-title', default=None,
 parser.add_argument('--ratio-title', default=None,
                     help='y title of the ratio panel; default: "Ratio to <label of the first sample>"')
 args = parser.parse_args()
+if args.controls:
+    args.variables = CONTROL_VARIABLES
 
 samples = []  # (label, run folder)
 for text in args.sample:

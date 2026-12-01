@@ -49,6 +49,16 @@ VARIABLES = {
     'dPhiZj': (r'\Delta\phi(\ell\ell, j)', ''),
     'zeppenfeld': (r'|y_{\ell\ell} - (y_{j_{1}} + y_{j_{2}})/2|', ''),
 }
+
+# Fit variables: all weights, so they get scaling files, rankings, EFT plots, and operator matrices. Same as
+# FIT_VARIABLES in DYplusJets.cc, plus the cosThetaCS slices
+FIT_VARIABLES = ['mll', 'pTll', 'yll', 'cosThetaCS', 'cosThetaCS_mll0', 'cosThetaCS_mll1',
+                 'cosThetaCS_mll2', 'cosThetaCS_mll3', 'ystarZj', 'yboostZj']
+
+# Control variables: SM weight only (rw0000), ll channel only. The number of jets (ll_nJets) is also a control, but
+# it is not in this list (its name has no zj_<channel>_): histograms() below always adds it
+CONTROL_VARIABLES = [variable for variable in VARIABLES if variable not in FIT_VARIABLES]
+
 # cos theta*_CS slices: MLL_SLICES in DYplusJets.cc, added to the plot title
 SLICE_LABELS = {
     'cosThetaCS_mll0': r'25 < m_{\ell\ell} < 81\ \mathrm{GeV}',

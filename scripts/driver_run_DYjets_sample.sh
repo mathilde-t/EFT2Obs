@@ -150,7 +150,7 @@ step "scaling files"
 # (each bin weighted by its statistical uncertainty, over all bins with SM events)
 step "rankings"
 mkdir -p "${OUT}/ranking_rate" "${OUT}/ranking_shape"
-for f in "${E}"/scaling/scaling_zj_*.json "${E}"/scaling/scaling_ll_*.json; do
+for f in "${E}"/scaling/scaling_zj_*.json; do
     case "$f" in *_raw.json) continue ;; esac
     n=$(basename "$f" .json); n=${n#scaling_}
     python scripts/ops_ranking.py "$f" 1 > "${OUT}/ranking_rate/$n.txt"
@@ -184,6 +184,13 @@ python scripts/plot_DYplusJets.py -i "${E}" -c "cards/${CARDS}/config.json" -o "
     --ratio 0.8,1.2 \
     --process-title "${PROCESS}" \
     || fail "plotting failed"
+
+# Control plots: SM only (rw0000), ll channel. With one sample, the lower panel is the MC uncertainty
+step "control plots"
+python scripts/plot_DYplusJets_SMsampleRatios.py -o "${OUT}/plots_control" --controls --channels ll \
+    --sample '\mathrm{SM}'"=${E}" --title-right "${MODEL}${ENERGY:+, ${ENERGY}}" \
+    --ratio-title '\mathrm{Ratio\ to\ SM}' --process-title "${PROCESS}" \
+    || fail "control plots failed"
 
 # SM of the three LO 13.6 TeV samples compared, ratio to 0j -> outputs/compare_LO_13p6TeV/
 # (only after one of these samples; needs all three merged)

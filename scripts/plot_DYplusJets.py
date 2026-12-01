@@ -40,7 +40,7 @@ ROOT.TH1.AddDirectory(False)
 plot.ModTDRStyle()
 
 # Axis titles, slice labels, x ranges, and the list of histograms: shared with plot_DYplusJets_SMsampleRatios.py
-from plot_DYplusJets__labels import VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
+from plot_DYplusJets__labels import VARIABLES, FIT_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
 from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
@@ -57,7 +57,7 @@ parser.add_argument('--n-top', type=int, default=3, help='with --top-ranked: ope
 parser.add_argument('--min-signif', type=float, default=3.,
                     help='with --top-ranked: smallest significance of a drawn shape, in standard deviations (default 3)')
 parser.add_argument('--channels', nargs='+', default=['ll'], choices=sorted(CHANNEL_LABELS))
-parser.add_argument('--variables', nargs='+', default=sorted(VARIABLES), choices=sorted(VARIABLES))
+parser.add_argument('--variables', nargs='+', default=sorted(FIT_VARIABLES), choices=sorted(VARIABLES))
 parser.add_argument('--translate', default='resources/translate_root_DY.json',
                     help='json file: operator name -> ROOT label')
 parser.add_argument('--ratio', default='0.9,1.1', help='y range of the ratio panel')

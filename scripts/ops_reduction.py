@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ops_ranking import read_scaling, read_eff_entries, operator_effects
-from plot_DYplusJets__labels import VARIABLES
+from plot_DYplusJets__labels import FIT_VARIABLES
 
 import matplotlib
 matplotlib.use('Agg') # no window, only files
@@ -43,7 +43,7 @@ args = parser.parse_args()
 # === Matrices [observables] x [operator] ===
 observables = []
 rate_matrix, shape_matrix, signif_matrix = {}, {}, {}
-for var in VARIABLES:
+for var in FIT_VARIABLES:
     scaling_file = os.path.join(args.eos_dir, args.sample, 'scaling', 'scaling_zj_ll_%s.json' % var)
     if not os.path.exists(scaling_file): #e.g. a variables this sample doesn't have
         continue
