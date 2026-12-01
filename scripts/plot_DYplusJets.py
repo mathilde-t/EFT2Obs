@@ -18,7 +18,7 @@ the N leading by rate as solid lines, then the N leading of the shape ranking (s
 the driver) that are not already drawn as
 dashed lines, each at the value the ranking used. Shapes below --min-signif standard deviations
 (default 3) or without a significance (n/a) are skipped: they are MC noise, not physics. driver_run_DYjets_sample.sh plots this way:
-  python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots \\
+  python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots_eft \\
       --channels ll ee mm --show-unc --top-ranked outputs/<sample>
 """
 import argparse

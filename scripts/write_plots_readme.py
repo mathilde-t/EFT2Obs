@@ -6,7 +6,7 @@ plots show. Everything is read from the files of the sample, nothing has to be p
   <EOS>/<sample>/Rivet_*.yoda     number of jobs
   jobs/<sample>/driver.log        dates of the steps, condor queue
   outputs/<sample>/ranking_*/     value of the coefficients in the rankings
-  outputs/<sample>/plots/         the plots themselves
+  outputs/<sample>/plots_eft/     the plots themselves
 
 Usage, from the EFT2Obs folder:
   python scripts/write_plots_readme.py <sample> [--eos-dir DIR] [--out-dir DIR]
@@ -32,7 +32,7 @@ SAMPLE = args.sample
 CARDS = os.path.join('cards', SAMPLE)
 RUN = os.path.join(args.eos_dir, SAMPLE)
 OUT = os.path.join(args.out_dir, SAMPLE)
-PLOTS = os.path.join(OUT, 'plots')
+PLOTS = os.path.join(OUT, 'plots_eft')
 JOB_DIR = os.path.join('jobs', SAMPLE)
 
 

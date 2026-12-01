@@ -7,7 +7,7 @@
 #                                     -> <EOS>/<sample>/Rivet.yoda, <EOS>/<sample>/scaling/,
 #                                        outputs/<sample>/ranking_{rate,shape}/
 #   5. plots: per histogram the SM, the 3 leading operators by rate (solid) and the 3 leading by
-#      shape (dashed), with their statistical uncertainties -> outputs/<sample>/plots/
+#      shape (dashed), with their statistical uncertainties -> outputs/<sample>/plots_eft/
 #      and README.md there with the metadata of the sample (events, cross sections, settings);
 #      for the three LO 13.6 TeV samples also their SM comparison -> outputs/compare_LO_13p6TeV/
 #
@@ -179,7 +179,7 @@ esac
 PROCESS='\mathrm{pp} \rightarrow \ell^{+}\ell^{-} + '"${JETS}"'\ (\mathrm{'"${ORDER}"'})'
 # --top-ranked: each histogram gets the 3 leading operators of its own rate and shape rankings.
 # Ratio panel 0.8-1.2: at c = 1 the leading rate effects are about 14 %
-python scripts/plot_DYplusJets.py -i "${E}" -c "cards/${CARDS}/config.json" -o "${OUT}/plots" \
+python scripts/plot_DYplusJets.py -i "${E}" -c "cards/${CARDS}/config.json" -o "${OUT}/plots_eft" \
     --channels ll ee mm --show-unc --title-right "${MODEL}${ENERGY:+, ${ENERGY}}" --top-ranked "${OUT}" \
     --ratio 0.8,1.2 \
     --process-title "${PROCESS}" \
@@ -213,7 +213,7 @@ case "${SAMPLE}" in
         ;;
 esac
 
-# README.md in the plots folder: events, cross sections, cards settings, operators, code version
+# README.md in the plots_eft folder: events, cross sections, cards settings, operators, code version
 python scripts/write_plots_readme.py "${SAMPLE}" || fail "README failed"
 
-step "done: ${E}/Rivet.yoda, ${E}/scaling/, ${OUT}/ranking_*, ${OUT}/plots, ${OUT}/plots/README.md"
+step "done: ${E}/Rivet.yoda, ${E}/scaling/, ${OUT}/ranking_*, ${OUT}/plots_eft, ${OUT}/plots_eft/README.md"
