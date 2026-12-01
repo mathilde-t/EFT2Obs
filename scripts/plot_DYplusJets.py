@@ -14,8 +14,9 @@ Example, from the EFT2Obs folder:
 
 With --top-ranked <dir>, each histogram also gets its own leading operators, read from
 <dir>/ranking_rate/<histogram>.txt and <dir>/ranking_shape/<histogram>.txt (ops_ranking.py):
-the N leading by rate as solid lines, and the N leading of the shape ranking (sorted by chi2 in
-the driver) as dashed lines, each at the value the ranking used. An operator in both is drawn once,
+the N leading by rate as solid lines, and the N leading of the shape ranking (must be sorted by
+chi2, as in the driver) as dashed lines, each at the value the ranking used. The legend shows the rate
+change or the chi2 of the shape. An operator in both is drawn once,
 as a solid line, and is listed in both legend columns. Shapes below --min-signif standard deviations
 (default 3) or without a significance (n/a) are skipped: they are MC noise, not physics. driver_run_DYjets_sample.sh plots this way:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots_eft \\
@@ -104,11 +105,11 @@ TOP_RANKED_VALUES = set()
 
 
 def read_ranking(filename):
-    """ops_ranking.py output -> (value of the Wilson coefficient, [(operator, total %, shape %, signif)] in
+    """ops_ranking.py output -> (value of the Wilson coefficient, [(operator, total %, chi2, signif)] in
     ranking order). Columns: operator, total %, linear %, bin min %, bin max %, shape %, signif, min@bin,
-    max@bin, chi2 (older files without chi2 are read too). total % is the change of the whole histogram (rate), shape % the max - min spread of the
-    ratio to the SM over the bins (bin max % - bin min %); both at this value. signif is the shape in
-    standard deviations of its MC uncertainty, None for n/a."""
+    max@bin, chi2. total % is the change of the whole histogram (rate), chi2 the chi2 of the shape from the MC
+    statistics of the SM, None for n/a (only computed with --sort chi2); both at this value. signif is shape %
+    (max - min of the ratio to the SM) in standard deviations of its MC uncertainty, None for n/a."""
     with open(filename) as f:
         lines = f.read().splitlines()
     value = float(re.search(r'c = ([^,]+),', lines[0]).group(1))
@@ -116,9 +117,10 @@ def read_ranking(filename):
     for line in lines[2:]:
         # operator lines start with the name; skip '...' and 'zero in this histogram:'
         fields = line.split()
-        if len(fields) in (9, 10) and not line[0].isspace() and fields[0] != 'zero':
+        if len(fields) == 10 and not line[0].isspace() and fields[0] != 'zero':
             signif = None if fields[6] == 'n/a' else float(fields[6])
-            rows.append((fields[0], float(fields[1]), float(fields[5]), signif))
+            chi2 = None if fields[9] == 'n/a' else float(fields[9]) # only with --sort chi2
+            rows.append((fields[0], float(fields[1]), chi2, signif))
     return value, rows
 
 
@@ -127,7 +129,7 @@ def top_ranked_hypotheses(name):
     An operator in both gets one entry per ranking, with the same colour and a solid line (make_plot draws it once).
     Each is tagged with its group, 'rate' or 'shape', so the legend can show them in two columns.
     The label gets the number the operator was ranked by: the rate change (total %, with sign) for
-    the rate operators, the shape change (max - min, %) for the shape operators.
+    the rate operators, the chi2 of the shape for the shape operators.
     Shapes below --min-signif or without significance (n/a) are skipped: there the spread of the bins
     is within the MC uncertainty, e.g. one bin with a single event, so it is noise, not a shape."""
     chosen = []  # (operator, value, line style, group, number for the label)
@@ -139,8 +141,8 @@ def top_ranked_hypotheses(name):
         value, rows = read_ranking(filename)
         if kind == 'shape':
             rows = [row for row in rows if row[3] is not None and row[3] >= args.min_signif]
-        for op, total, shape, _ in rows[:args.n_top]:
-            number = '%+.2f%%' % total if kind == 'rate' else '%.2f%%' % shape
+        for op, total, chi2, _ in rows[:args.n_top]:
+            number = '%+.2f%%' % total if kind == 'rate' else ('%.0f' if chi2 >= 1000 else '%.3g') % chi2
             chosen.append((op, value, style, kind, number))
     hypotheses = []
     lines = {} # operator: (colour, line style), the same in both columns; rate comes first, so solid if in both
@@ -241,7 +243,7 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
         # small legend left of them, next to the first operator row (see below)
         n_columns = 2
         # The number after each operator is the one it was ranked by (see top_ranked_hypotheses)
-        cells = ['Shape (max#minusmin)', 'Rate (total change)']
+        cells = ['Shape (#chi^{2})', 'Rate (total change)']
         for i in range(max(len(entries['shape']), len(entries['rate']))):
             cells += [entries[group][i] if i < len(entries[group]) else None for group in ('shape', 'rate')]
         cells += entries[None]  # --draw hypotheses below, two per row
