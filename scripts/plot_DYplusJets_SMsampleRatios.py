@@ -30,7 +30,7 @@ import yoda
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plotting as plot  # noqa: E402
-from plot_DYplusJets__labels import VARIABLES, CONTROL_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
+from plot_DYplusJets__labels import VARIABLES, CONTROL_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, channel_title, histograms, selection_lines  # noqa: E402
 from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line, save_plot  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
@@ -124,7 +124,7 @@ def make_plot(name, sm, output, title, x_title, y_title, x_range, logy):
     selection = []
     if args.process_title:
         selection = selection_lines(name)
-        title = args.process_title
+        title = channel_title(args.process_title, name)
     """sm: [(label, TH1D in pb per bin)] in sample order; the first is the reference."""
     canvas = ROOT.TCanvas(output, '')
     pads = plot.TwoPadSplit(0.35, 0.01, 0.01)  # same ratio-panel height as plot_DYplusJets.py

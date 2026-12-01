@@ -78,6 +78,12 @@ CHANNEL_LABELS = {'ll': r'\ell^{+}\ell^{-}',
                   'ee': r'e^{+}e^{-}',
                   'mm': r'\mu^{+}\mu^{-}'}
 
+def channel_title(process_title, name):
+    """--process-title for histogram <name>: the ll, ee, and mumu final states are shown correctly
+    in the plot title as \\ell^{+}\\ell^{-}, e^{+}e^{-}, ..., e.g. for zj_ll_pTll and zj_ee_pTll."""
+    channel = 'll' if name == 'll_nJets' else name.split('_')[1] # zj_<channel>_<variable>
+    return process_title.replace(CHANNEL_LABELS['ll'], CHANNEL_LABELS[channel])
+
 
 def selection_lines(name):
     """Selection of histogram <name>, as lines of text for the plot (with --process-title):

@@ -40,7 +40,7 @@ ROOT.TH1.AddDirectory(False)
 plot.ModTDRStyle()
 
 # Axis titles, slice labels, x ranges, and the list of histograms: shared with plot_DYplusJets_SMsampleRatios.py
-from plot_DYplusJets__labels import VARIABLES, FIT_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, histograms, selection_lines  # noqa: E402
+from plot_DYplusJets__labels import VARIABLES, FIT_VARIABLES, SLICE_LABELS, CHANNEL_LABELS, channel_title, histograms, selection_lines  # noqa: E402
 from plot_DYplusJets__ratio import defined_bins, draw_ratio_band, draw_ratio_line, save_plot  # noqa: E402
 from plot_DYplusJets__readme import update_readme_date  # noqa: E402
 
@@ -171,8 +171,9 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     # --process-title: the generated process as title, the selection as text above SM
     selection = []
     if args.process_title:
-        selection = selection_lines(os.path.basename(filename)[len('scaling_'):-len('.json')])
-        title = args.process_title
+        name = os.path.basename(filename)[len('scaling_'):-len('.json')]
+        selection = selection_lines(name)
+        title = channel_title(args.process_title, name)
 
     canvas = ROOT.TCanvas(output, '')
     # Height of the ratio panel: fraction of the canvas below the split, including the x-axis
