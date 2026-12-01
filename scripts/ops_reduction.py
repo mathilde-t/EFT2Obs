@@ -6,13 +6,12 @@ Reduce the operator set of one sample by the shape effect.
 
 For every ll observable (rows) and operator (columns), at c = cvalue (default 1):
     rate matrix     R = SM-weighted change of the whole histogram, in %
-    shape matrix    S = sqrt( sum_b w_b (e_b - e_tot)^2 ), in %
-    (chi2 option    chi2 = sum_b N_eff,b (e_b - e_tot)^2 = N S^2, grows with the sample size)
+    shape matrix    chi2 = sum_b N_eff,b (e_b - e_tot)^2, grows with the sample size (about N S^2, S = RMS shape)
 
-Mask :          a cell passes if S >= --shape_threshold and signif >= --min_signif (noise)
+Mask :          a cell passes if chi2 >= --shape_threshold and signif >= --min_signif (noise)
 Collapse down : an operator is kept if it passes in at least --min_obs observables
 
-Usage : ops_reduction.py DYjets_LO_012j_13p6TeV [--cvalue 1] [--shape_threshold 1] [--min_signif 3] [--min_obs 1]
+Usage : ops_reduction.py DYjets_LO_012j_13p6TeV [--cvalue 1] [--shape_threshold 1] [--min_signif 1] [--min_obs 1]
 """
 
 import argparse
@@ -32,9 +31,8 @@ import numpy as np
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument('sample', help='e.g. DYjets_LO_012j_13p6TeV')
 parser.add_argument('--cvalue', type=float, default=1., help='Wilson coefficient of every operator (default 1)')
-parser.add_argument('--shape_threshold', type=float, default=1., help='threshold 1: minimal S in %% (default 1)')
-#parser.add_argument('--shape_threshold', type=float, default=1., help='threshold 1: minimal shape chi2 (default 1)') #chi2
-parser.add_argument('--min_signif', type=float, default=3., help='noise mask: minimal signif (default 3)')
+parser.add_argument('--shape_threshold', type=float, default=1., help='threshold 1: minimal shape chi2 (default 1)')
+parser.add_argument('--min_signif', type=float, default=1., help='noise mask: minimal signif (default 1)')
 parser.add_argument('--min_obs', type=int, default=1, help='threshold 2: minimal number of observables (default 1)')
 parser.add_argument('--eos_dir', default='/eos/user/m/mwitt/EFT2Obs', help='parent of the run folders')
 parser.add_argument('--output_dir', '-o', default=None, help='default: outputs/<sample>/ops_reduction')
@@ -49,11 +47,9 @@ for var in FIT_VARIABLES + ['ll_nJets']:
     if not os.path.exists(scaling_file): #e.g. a variables this sample doesn't have
         continue
     observables.append(var)
-    rows = operator_effects(read_scaling(scaling_file), args.cvalue)
-    #rows = operator_effects(read_scaling(scaling_file), args.cvalue, read_eff_entries(scaling_file)) #chi2
+    rows = operator_effects(read_scaling(scaling_file), args.cvalue, read_eff_entries(scaling_file))
     rate_matrix[var] = {row['operator']: row['total'] for row in rows}
-    shape_matrix[var] = {row['operator']: row['shape_rms'] for row in rows}
-    #shape_matrix[var] = {row['operator']: row['chi2'] for row in rows} #chi2
+    shape_matrix[var] = {row['operator']: row['chi2'] for row in rows}
     signif_matrix[var] = {row['operator']: row['signif'] for row in rows}
 
 operators = sorted(rate_matrix[observables[0]])
@@ -102,7 +98,7 @@ def new_figure(height):
 def draw_matrix(values, name, title, cmap, vmin, vmax, log=False):
     """Observables (y) vs operators (x), value as colour and number: masked cells stay empty"""
     fig, ax, cax = new_figure(max(3., margin_bottom + margin_top + 0.3 * len(observables)))
-    # log = True for the chi2 (0.01 to > 1000), linear for S and R
+    # log = True for the chi2 (0.01 to > 1000), linear for the rate R
     norm = matplotlib.colors.LogNorm(vmin=vmin, vmax=vmax) if log else matplotlib.colors.Normalize(vmin=vmin, vmax=vmax)
     image = ax.imshow(values, cmap=cmap, norm=norm, aspect='auto', origin='lower')
     for row, col in zip(*np.nonzero(~np.ma.getmaskarray(values))):
@@ -119,15 +115,12 @@ def draw_matrix(values, name, title, cmap, vmin, vmax, log=False):
     plt.close(fig)
 
 ## Step 1 : shape (gold) and rate (blue-red, diverging around 0: blue = more events, red = fewer)
-draw_matrix(np.ma.masked_equal(shape, 0.), 'shape_matrix', 'shape S [%]', 'YlOrBr', 0., 10.)
-#draw_matrix(np.ma.masked_equal(shape, 0.), 'shape_matrix', 'shape chi2', 'YlOrBr', 0.01, 100., log=True) #chi2
+draw_matrix(np.ma.masked_equal(shape, 0.), 'shape_matrix', 'shape chi2', 'YlOrBr', 0.01, 100., log=True)
 draw_matrix(np.ma.masked_equal(rate, 0.), 'rate_matrix', 'rate R [%]', 'RdBu', -15., 15.)
 
 ## Step 2 : mask (threshold 1) : cells that fail are masked i.e. empty
 draw_matrix(np.ma.masked_array(shape, mask=~passing), 'masked_matrix',
-            'shape S [%%], S >= %g %%, signif >= %g' % (args.shape_threshold, args.min_signif), 'Greens', 0., 10.)
-#draw_matrix(np.ma.masked_array(shape, mask=~passing), 'masked_matrix',                 #chi2
-#            'shape chi2 >= %g, signif >= %g' % (args.shape_threshold, args.min_signif), 'Greens', args.shape_threshold, 100., log=True)
+            'shape chi2 >= %g, signif >= %g' % (args.shape_threshold, args.min_signif), 'Greens', args.shape_threshold, 100., log=True)
 
 ## Step 3 : collapse down (threshold 2) : number of passing observables per operator
 fig, ax, cax = new_figure(3.)

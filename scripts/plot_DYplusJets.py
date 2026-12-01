@@ -18,7 +18,8 @@ the N leading by rate as solid lines, and the N leading of the shape ranking (mu
 chi2, as in the driver) as dashed lines, each at the value the ranking used. The legend shows the rate
 change or the chi2 of the shape. An operator in both is drawn once,
 as a solid line, and is listed in both legend columns. Shapes below --min-signif standard deviations
-(default 3) or without a significance (n/a) are skipped: they are MC noise, not physics. driver_run_DYjets_sample.sh plots this way:
+(default 1) or without a significance (n/a) are skipped: the simulation does not determine them. This is only a
+loose noise filter. driver_run_DYjets_sample.sh plots this way:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots_eft \\
       --channels ll ee mm --show-unc --top-ranked outputs/<sample>
 """
@@ -55,8 +56,8 @@ parser.add_argument('--draw', nargs='+', default=[], metavar='PAR=X[,PAR=X]:COLO
 parser.add_argument('--top-ranked', metavar='DIR', default=None,
                     help='also draw the leading operators of each histogram from DIR/ranking_{rate,shape}/')
 parser.add_argument('--n-top', type=int, default=3, help='with --top-ranked: operators per ranking (default 3)')
-parser.add_argument('--min-signif', type=float, default=3.,
-                    help='with --top-ranked: smallest significance of a drawn shape, in standard deviations (default 3)')
+parser.add_argument('--min-signif', type=float, default=1.,
+                    help='with --top-ranked: smallest significance of a drawn shape, in standard deviations (default 1)')
 parser.add_argument('--channels', nargs='+', default=['ll'], choices=sorted(CHANNEL_LABELS))
 parser.add_argument('--variables', nargs='+', default=sorted(FIT_VARIABLES), choices=sorted(VARIABLES))
 parser.add_argument('--translate', default='resources/translate_root_DY.json',
