@@ -230,6 +230,7 @@ md.append('Per histogram: the SM, the 3 leading operators by rate (solid) and th
           (c_value, OUT, OUT))
 md.append('An operator that leads in both rankings is drawn once, as a solid line, and is listed in both legend columns.')
 md.append('Bands: statistical uncertainty of the EFT terms. Lower panel: ratio to the SM.')
+md.append('Under- and overflow are not plotted; a triangle at an end of the x axis marks SM events there.')
 md.append('Each histogram has its own ranking: `mll_full` is ranked in the full m_ll range (25-2000 GeV), '
           '`mll_short` in 50-150 GeV, and the cosThetaCS slices in their own m_ll range.\n')
 md.append('File names: `<selection>_<channel>_<variable>[_<x range>]_<lin|log>.<png|pdf>`, '

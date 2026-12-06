@@ -149,6 +149,15 @@ if args.save_raw:
 if 'json' in save_formats:
     print('>> Saving histogram parametrisation to %s.json' % args.output)
     e2oscaling.writeToJSON('%s.json' % args.output, legacy=args.legacy)
+    # SM cross section in the under- and overflow [pb]: not in the bins above, so the plots can mark them
+    # (a triangle at that end of the x axis). EFTScaling.fromJSON ignores the extra keys.
+    if not is2D and not args.legacy:
+        with open('%s.json' % args.output) as jsonfile:
+            scaling_json = json.load(jsonfile)
+        scaling_json['sm_underflow'] = hists[0].underflow().sumW()
+        scaling_json['sm_overflow'] = hists[0].overflow().sumW()
+        with open('%s.json' % args.output, 'w') as jsonfile:
+            json.dump(scaling_json, jsonfile)
 
 if 'yaml' in save_formats:
     print('>> Saving histogram parametrisation to %s.yaml' % args.output)

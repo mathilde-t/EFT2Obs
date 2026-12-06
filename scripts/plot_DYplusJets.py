@@ -169,6 +169,30 @@ def smallest_positive_height(hists):
     return min(heights) if heights else None
 
 
+def draw_flow_arrows(pad, filename, y):
+    """Small solid triangle at each end of the x axis whose under- or overflow has SM events: these events are not
+    plotted (the scaling file has only the bins in the axis range). It sits just outside the upper frame and points
+    out of it: its flat vertical side on the vertical border of the frame, its lower corner level with the lower
+    border of the frame (y, in NDC of `pad`). A text symbol, not a filled area: save_plot makes every
+    filled area 30 % opaque. get_scaling.py writes sm_underflow and sm_overflow; older scaling files have neither: no
+    triangles. Returns the triangles (ROOT only draws objects that stay alive)."""
+    with open(filename) as jsonfile:
+        scaling_json = json.load(jsonfile)
+    pad.cd()
+    x_left, x_right = pad.GetLeftMargin(), 1. - pad.GetRightMargin()
+    triangles = []
+    for key, symbol, x, align in (('sm_underflow', r'\blacktriangleleft', x_left, 31),
+                                  ('sm_overflow', r'\blacktriangleright', x_right, 11)):
+        if scaling_json.get(key, 0.) > 0.:
+            triangle = ROOT.TLatex(x, y, symbol)
+            triangle.SetNDC()
+            triangle.SetTextAlign(align)  # 31: right end at x (left of the frame); 11: left end at x; both bottom at y
+            triangle.SetTextSize(0.03)
+            triangle.Draw()
+            triangles.append(triangle)
+    return triangles
+
+
 def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, logy):
     """One plot from the scaling file `filename` (scaling_<histogram>.json): upper panel the SM and
     each hypothesis as differential cross section (per bin width), lower panel their ratio to the
@@ -347,6 +371,10 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     pads[0].cd()
     pads[0].GetFrame().Draw()
     pads[0].RedrawAxis()
+    # Events in the under- or overflow are not plotted: a triangle at that end of the x axis of the upper frame says
+    # they exist. Drawn in the ratio pad, the last pad drawn, so they lie on top. Both pads span the whole canvas,
+    # so the NDC of the upper frame border holds in both
+    flow_arrows = draw_flow_arrows(pads[1], filename, pads[0].GetBottomMargin())  # noqa: F841 (kept alive until saved)
     plot.DrawTitle(pads[0], title, 1)
     # The m_ll slice titles are long and reach the right title: there, split the right title at its
     # comma into two smaller lines, the model below and the energy above it
