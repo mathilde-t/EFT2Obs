@@ -6,7 +6,8 @@ channels of RivetPlugins/DYplusJets.cc and knows their axis titles. Also plots t
 
 Input : <input-dir>/scaling/scaling_zj_<channel>_<variable>.json and scaling_ll_nJets.json,
         from scripts/scaling_DYplusJets.sh
-Output: <outdir>/zj_<channel>_<variable>_{lin,log}.{png,pdf} and <outdir>/ll_nJets_{lin,log}.{png,pdf}
+Output: <outdir>/zj_<channel>_<variable>_{lin,log}.{png,pdf} and <outdir>/ll_nJets_{lin,log}.{png,pdf},
+        with --top-ranked also the same plots per physics category in <outdir>/<category>/
 
 Example, from the EFT2Obs folder:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json \\
@@ -19,7 +20,12 @@ chi2, as in the driver) as dashed lines, each at the value the ranking used. The
 change or the chi2 of the shape. An operator in both is drawn once,
 as a solid line, and is listed in both legend columns. Shapes below --min-signif standard deviations
 (default 1) or without a significance (n/a) are skipped: the simulation does not determine them. This is only a
-loose noise filter. driver_run_DYjets_sample.sh plots this way:
+loose noise filter.
+
+--top-ranked also makes one plot per physics category (2q2l, 4l, 4q, incoming, outgoing, other; see --translate), with
+all operators of the category. The legend shows the rate change and the chi2 of the shape of each operator
+(see category_hypotheses). In all these plots, the legend says what solid and dashed lines mean (line_styles in the
+json). driver_run_DYjets_sample.sh plots this way:
   python scripts/plot_DYplusJets.py -i $E -c cards/<sample>/config.json -o outputs/<sample>/plots_eft \\
       --channels ll ee mm --show-unc --top-ranked outputs/<sample>
 """
@@ -54,14 +60,15 @@ parser.add_argument('--output-dir', '-o', default=None, help='default: <input-di
 parser.add_argument('--draw', nargs='+', default=[], metavar='PAR=X[,PAR=X]:COLOR',
                     help='one hypothesis per argument, e.g. chj1=1:4 "chj1=1,chu=1:8"')
 parser.add_argument('--top-ranked', metavar='DIR', default=None,
-                    help='also draw the leading operators of each histogram from DIR/ranking_{rate,shape}/')
+                    help='also draw the leading operators of each histogram from DIR/ranking_{rate,shape}/, '
+                         'and make one plot per physics category')
 parser.add_argument('--n-top', type=int, default=3, help='with --top-ranked: operators per ranking (default 3)')
 parser.add_argument('--min-signif', type=float, default=1.,
                     help='with --top-ranked: smallest significance of a drawn shape, in standard deviations (default 1)')
 parser.add_argument('--channels', nargs='+', default=['ll'], choices=sorted(CHANNEL_LABELS))
 parser.add_argument('--variables', nargs='+', default=sorted(FIT_VARIABLES), choices=sorted(VARIABLES))
 parser.add_argument('--translate', default='resources/translate_root_DY.json',
-                    help='json file: operator name -> ROOT label')
+                    help='json file: ROOT label, colour, and physics category of each operator, and the line styles')
 parser.add_argument('--ratio', default='0.9,1.1', help='y range of the ratio panel')
 parser.add_argument('--title-right', default='SMEFTsim3, 13 TeV')
 parser.add_argument('--process-title', default=None,
@@ -77,12 +84,15 @@ if not args.draw and not args.top_ranked:
 
 with open(args.config) as jsonfile:
     KNOWN_PARAMETERS = {p['name'] for p in json.load(jsonfile)['parameters']}
-TRANSLATIONS, COLORS = {}, {}
-if os.path.exists(args.translate):
-    with open(args.translate) as jsonfile:
-        OPERATORS = json.load(jsonfile)
-    TRANSLATIONS = {op: entry['label'] for op, entry in OPERATORS.items()}
-    COLORS = {op: ROOT.TColor.GetColor(entry['color']) for op, entry in OPERATORS.items()}
+with open(args.translate) as jsonfile:
+    translate = json.load(jsonfile)
+OPERATORS = translate['operators']
+TRANSLATIONS = {op: entry['label'] for op, entry in OPERATORS.items()}
+COLORS = {op: ROOT.TColor.GetColor(entry['color']) for op, entry in OPERATORS.items()}
+CATEGORIES = {op: entry['category'] for op, entry in OPERATORS.items()}
+# Line styles : 'legend' = what solid and dashed lines mean, for the top-ranked plot ('top_ranked') and per category.
+# 'dashed_ending' = the operators of the category whose names end with it are dashed. Categories not listed : all solid
+LINE_STYLES = translate['line_styles']
 
 
 def parse_hypothesis(text):
@@ -159,6 +169,31 @@ def top_ranked_hypotheses(name):
     return hypotheses
 
 
+def category_hypotheses(name, category):
+    """Hypotheses for histogram `name`: all operators of one physics category, sorted by name.
+    Not drawn: operators that are zero in this histogram (not in the ranking) or not in the json (--translate).
+    The label gets the rate change (total %) and the chi2 of the shape. There is no cut on the significance here
+    (--min-signif is only for the top-ranked operators), so a large chi2 can also come from single events."""
+    # The shape ranking has both numbers for every operator
+    ranking_file = os.path.join(args.top_ranked, 'ranking_shape', '%s.txt' % name)
+    if not os.path.exists(ranking_file):
+        return []
+    value, rows = read_ranking(ranking_file)
+    TOP_RANKED_VALUES.add(value)
+
+    hypotheses = []
+    for operator, rate, chi2, _ in sorted(rows):
+        if CATEGORIES.get(operator) != category:
+            continue
+        chi2_str = ('%.0f' if chi2 >= 10 else '%.2g') % chi2
+        label = '%s: %+.1f%%, %s' % (TRANSLATIONS[operator], rate, chi2_str)
+
+        # Line style : 2 = dashed, 1 = solid
+        is_dashed = category in LINE_STYLES and operator.endswith(LINE_STYLES[category]['dashed_ending'])
+        hypotheses.append(({operator: value}, COLORS[operator], label, 2 if is_dashed else 1, None))
+    return hypotheses
+
+
 def smallest_positive_height(hists):
     """Smallest bin content > 0 over all histograms (under- and overflow not included), or None if
     every bin is empty or negative. Sets the lower end of the log-scale y axis: empty bins (0) cannot
@@ -193,11 +228,12 @@ def draw_flow_arrows(pad, filename, y):
     return triangles
 
 
-def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, logy):
+def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, logy, category=''):
     """One plot from the scaling file `filename` (scaling_<histogram>.json): upper panel the SM and
     each hypothesis as differential cross section (per bin width), lower panel their ratio to the
-    SM. hypotheses: (values, colour, label, line style, group) from parse_hypothesis or
-    top_ranked_hypotheses. x_range: (min, max), either may be None for the axis edge; None = full
+    SM. hypotheses: (values, colour, label, line style, group) from parse_hypothesis,
+    top_ranked_hypotheses, or category_hypotheses. category: the physics category, '' for the
+    top-ranked and --draw plots. x_range: (min, max), either may be None for the axis edge; None = full
     axis. Writes output.png and output.pdf. Returns False (nothing written) if the histogram has no
     SM events, else True."""
     scaling = EFTScaling.fromJSON(filename)
@@ -263,17 +299,27 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
 
     # Legend, filled row by row. A cell is an entry, a text-only header (str), or empty (None).
     sm_entry = (h_sm, 'SM', 'L')
-    grouped = bool(entries['rate'] or entries['shape'])
-    if grouped:
-        # --top-ranked: two columns with a header each, left the operators leading in shape
-        # (dashed), right those leading in rate (solid); an operator in both columns is solid in
-        # both. SM is not a cell here: it gets its own
-        # small legend left of them, next to the first operator row (see below)
+    grouped = bool(category or entries['rate'] or entries['shape'])
+    if category:
+        # All operators of one category in two columns, with one header for both: the two numbers and the meaning
+        # of the line styles. Filled row by row: the pairs (11 and 22, or colour singlet and octet) are next to
+        # each other, if none is missing
         n_columns = 2
-        # The number after each operator is the one it was ranked by (see top_ranked_hypotheses)
-        cells = ['Shape (#chi^{2})', 'Rate (total change)']
+        header = 'Rate, shape (#chi^{2})'
+        if category in LINE_STYLES:
+            header += '; ' + LINE_STYLES[category]['legend']
+        cells = [header, None] + entries[None]
+    elif grouped:
+        # --top-ranked: two columns with a header each, left the operators leading in rate
+        # (solid), right those leading in shape (dashed); an operator in both columns is solid in
+        # both. SM is not a cell here: it gets its own
+        # small legend left of them, in the second row (see below)
+        n_columns = 2
+        # First row: meaning of the line styles, for both columns. The number after each operator is the one
+        # it was ranked by (see top_ranked_hypotheses)
+        cells = [LINE_STYLES['top_ranked']['legend'], None, 'Rate (total change)', 'Shape (#chi^{2})']
         for i in range(max(len(entries['shape']), len(entries['rate']))):
-            cells += [entries[group][i] if i < len(entries[group]) else None for group in ('shape', 'rate')]
+            cells += [entries[group][i] if i < len(entries[group]) else None for group in ('rate', 'shape')]
         cells += entries[None]  # --draw hypotheses below, two per row
     else:
         # Only --draw: SM + hypotheses. More than 4 entries go in two columns over the full frame
@@ -283,10 +329,11 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
     n_rows = (len(cells) + n_columns - 1) // n_columns
     # Legend size. The room the legend takes, and so the empty space above the curves, is set by
     # the row height; the text size is a fraction of it (smaller fraction = more space between lines).
-    legend_row_height = 0.04     # height of one legend row, as a fraction of the pad height
-    legend_text_fraction = 0.65   # entry text size / row height
+    # Both are smaller for a category: more operators, and two numbers per operator
+    legend_row_height = 0.031 if category else 0.04    # height of one legend row / pad height
+    legend_text_fraction = 0.60 if category else 0.65  # entry text size / row height
     header_text_fraction = 0.58   # "Leading by ..." text size / row height (a bit smaller than the entries)
-    # With --top-ranked: SM, the shape block, and the rate block are three equally wide columns
+    # With --top-ranked: SM, the rate block, and the shape block are three equally wide columns
     # between x = 0.20 and 0.95, so their symbols are equally spaced along the x axis
     sm_legend_width = (0.95 - 0.20) / 3
     if grouped:
@@ -334,7 +381,7 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
         header_text.DrawLatex(legend_x1 + column * column_width + 0.15 * margin,
                               legend_y2 - (row + 0.5) * cell_height, text)
     if grouped:
-        # SM legend: one cell, at the height of the first operator row (row 1, below the headers),
+        # SM legend: one cell, at the height of the second legend row,
         # with the same text size and the same absolute symbol width as the main legend
         # A second selection line (the m_ll slice) takes the SM row: SM and c move one row down
         shift = max(len(selection) - 1, 0)
@@ -344,7 +391,7 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
         sm_legend.SetMargin(margin / sm_legend_width)
         sm_legend.AddEntry(*sm_entry)
         sm_legend.Draw()
-        # Selection: first line in the header row, level with the shape and rate headers
+        # Selection: first line in the first legend row, level with the meaning of the line styles
         for k, line in enumerate(selection):
             header_text.DrawLatex(0.20 + 0.15 * margin, legend_y2 - (0.5 + k) * cell_height, line)
         # Below SM: the value of the ranked operators, in the style of the headers
@@ -391,7 +438,6 @@ def make_plot(filename, output, title, x_title, y_title, x_range, hypotheses, lo
 
 hypotheses = [parse_hypothesis(x) for x in args.draw]
 output_dir = args.output_dir or os.path.join(args.input_dir, 'plots_eft')
-os.makedirs(output_dir, exist_ok=True)
 
 # (histogram name, output name, title, x title, y title, x range)
 plots = histograms(args.channels, args.variables)
@@ -403,14 +449,27 @@ for name, output_name, title, x_title, y_title, x_range in plots:
         if name not in missing:
             missing.append(name)
         continue
-    plot_hypotheses = hypotheses + (top_ranked_hypotheses(name) if args.top_ranked else [])
-    for suffix, logy in (('lin', False), ('log', True)):
-        make_plot(filename, os.path.join(output_dir, '%s_%s' % (output_name, suffix)),
-                  title, x_title, y_title, x_range, plot_hypotheses, logy)
+    # Hypotheses per plot : '' = --draw and top-ranked operators (in output_dir), and one plot per physics category
+    # (in its own subfolder)
+    plot_hypotheses = {'': hypotheses + (top_ranked_hypotheses(name) if args.top_ranked else [])}
+    if args.top_ranked:
+        for category in sorted(set(CATEGORIES.values())):
+            category_hyps = category_hypotheses(name, category)
+            if category_hyps: # empty e.g. for 4q in the 0j sample
+                plot_hypotheses[category] = category_hyps
+
+    for category, the_hypotheses in plot_hypotheses.items():
+        plot_dir = os.path.join(output_dir, category)
+        os.makedirs(plot_dir, exist_ok=True)
+        for suffix, logy in (('lin', False), ('log', True)):
+            make_plot(filename, os.path.join(plot_dir, '%s_%s' % (output_name, suffix)),
+                      title, x_title, y_title, x_range, the_hypotheses, logy, category)
 
 # The ee and mm channels only have the fit variables, so missing files are normal there
 if missing:
     print('No scaling file, skipped: ' + ' '.join(missing))
 
-# Date of the plots in the README of the folder, so it always matches the plots
+# Date of the plots in the README of each folder, so it always matches the plots (nothing happens without plots)
 update_readme_date(output_dir)
+for category in sorted(set(CATEGORIES.values())):
+    update_readme_date(os.path.join(output_dir, category))

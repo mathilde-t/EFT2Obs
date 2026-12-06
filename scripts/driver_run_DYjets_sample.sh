@@ -9,7 +9,9 @@
 #   5. plots: per histogram the SM, the 3 leading operators by rate (solid) and the 3 leading by
 #      shape (dashed; solid if also leading by rate), with their statistical uncertainties
 #                                     -> outputs/<sample>/plots_eft/
-#      and README.md there with the metadata of the sample (events, cross sections, settings);
+#      the same plots per physics category, with all its operators
+#                                     -> outputs/<sample>/plots_eft/<category>/
+#      and README.md in plots_eft/ with the metadata of the sample (events, cross sections, settings);
 #      for the three LO 13.6 TeV samples also their SM comparison -> outputs/compare_LO_13p6TeV/
 #
 # Usage, from the EFT2Obs folder:
@@ -179,7 +181,8 @@ case "${PARTONS}" in
     *) JETS='\leq \mathrm{'"${PARTONS: -2}"'}' ;;      # last digit + j
 esac
 PROCESS='\mathrm{pp} \rightarrow \ell^{+}\ell^{-} + '"${JETS}"'\ (\mathrm{'"${ORDER}"'})'
-# --top-ranked: each histogram gets the 3 leading operators of its own rate and shape rankings.
+# --top-ranked: each histogram gets the 3 leading operators of its own rate and shape rankings,
+# and one plot per physics category with all its operators.
 # Ratio panel 0.8-1.2: at c = 1 the leading rate effects are about 14 %
 python scripts/plot_DYplusJets.py -i "${E}" -c "cards/${CARDS}/config.json" -o "${OUT}/plots_eft" \
     --channels ll ee mm --show-unc --title-right "${MODEL}${ENERGY:+, ${ENERGY}}" --top-ranked "${OUT}" \

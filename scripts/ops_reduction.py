@@ -58,7 +58,7 @@ for var in FIT_VARIABLES + ['ll_nJets']:
 # each operator; an operator that is not in it goes to 'other'
 CATEGORIES = ['2q2l', '4l', '4q', 'incoming', 'outgoing', 'other'] # incoming / outgoing: Zqq / Zll vertex
 with open('resources/translate_root_DY.json') as jsonfile: # run from EFT2Obs/
-    OPERATORS = json.load(jsonfile)
+    OPERATORS = json.load(jsonfile)['operators']
 
 def category_order(operator):
     category = OPERATORS[operator]['category'] if operator in OPERATORS else 'other'

@@ -236,6 +236,12 @@ md.append('Each histogram has its own ranking: `mll_full` is ranked in the full 
 md.append('File names: `<selection>_<channel>_<variable>[_<x range>]_<lin|log>.<png|pdf>`, '
           'with channel `ll` (ee + mumu), `ee`, or `mm`; `lin`/`log` is the y axis.')
 md.append('%d plots of %d histograms, each as png and pdf.\n' % (len(pngs), len(histograms)))
+md.append('Subfolders (`2q2l`, `4l`, `4q`, `incoming`, `outgoing`, `other`): the same histograms, one plot per physics '
+          'category with all its operators that are not zero in the histogram.')
+md.append('Only for categories with such operators, from `resources/translate_root_DY.json`.')
+md.append('Legend: rate change, chi2 of the shape (all operators, no cut on signif).')
+md.append('The legend of each plot says what solid and dashed lines mean. Without this text, all lines are solid.')
+md.append('Each operator has the same colour in all plots and in the operator matrices.\n')
 
 md.append('**Code**\n')
 md.append('EFT2Obs commit %s.' % commit)
